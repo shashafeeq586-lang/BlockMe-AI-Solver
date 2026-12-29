@@ -1,0 +1,14 @@
+config_version=5
+
+[application]
+config/name="Race Rush 3D"
+run/main_scene="res://scenes/Main.tscn"
+
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/handheld/orientation=1
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
