@@ -223,6 +223,7 @@ func _build_hazards() -> void:
     for i in range(7):
         var traffic := Node3D.new()
         add_child(traffic)
+        traffic.visible = false
         var paint := [Color(0.05,0.65,1.0),Color(1.0,0.12,0.22),Color(0.95,0.72,0.08)][i%3]
         _mesh_box(traffic,Vector3(1.65,0.58,3.0),Vector3(0,0.58,0),paint,0.25)
         _mesh_box(traffic,Vector3(1.18,0.52,1.35),Vector3(0,1.05,-0.1),Color(0.012,0.055,0.09))
