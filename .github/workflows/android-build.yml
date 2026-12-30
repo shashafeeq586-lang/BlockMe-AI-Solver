@@ -30,6 +30,10 @@ jobs:
           yes | "$SDK_MANAGER" --sdk_root="$ANDROID_HOME" --licenses
           set -o pipefail
           "$SDK_MANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Start Android ADB server
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          "$ANDROID_HOME/platform-tools/adb" version
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
@@ -54,7 +58,7 @@ jobs:
           godot --headless --path RaceRushGame --editor --quit
           godot --headless --path RaceRushGame --quit-after 120
       - name: Export debug APK
-        run: godot --headless --path RaceRushGame --export-debug "Android" "$GITHUB_WORKSPACE/RaceRushGame/build/race-rush.apk"
+        run: godot --verbose --headless --path RaceRushGame --export-debug "Android" "$GITHUB_WORKSPACE/RaceRushGame/build/race-rush.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: Race-Rush-3D-debug-APK
