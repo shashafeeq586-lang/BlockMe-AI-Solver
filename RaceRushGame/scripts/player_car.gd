@@ -12,6 +12,8 @@ var stunt_time := 0.0
 var stunt_duration := 1.35
 var stunt_is_loop := false
 var stunt_start_y := 0.35
+var stunt_start_z := 2.0
+var stunt_radius := 3.4
 
 func configure(speed_stat: float, acceleration_stat: float, handling_stat: float) -> void:
     max_speed = clampf(speed_stat * 0.2, 20.0, 62.0)
@@ -39,6 +41,7 @@ func start_stunt(is_loop: bool) -> void:
     stunt_duration = 1.55 if is_loop else 1.05
     stunt_is_loop = is_loop
     stunt_start_y = position.y
+    stunt_start_z = position.z
 
 func _physics_process(delta: float) -> void:
     if not driving:
@@ -51,14 +54,17 @@ func _physics_process(delta: float) -> void:
         stunt_time += delta
         var progress := clampf(stunt_time / stunt_duration,0.0,1.0)
         if stunt_is_loop:
-            position.y = stunt_start_y + sin(progress*PI)*4.8
-            rotation.x = progress*TAU
+            var angle := progress*TAU
+            position.y = stunt_start_y + stunt_radius*(1.0-cos(angle))
+            position.z = stunt_start_z - stunt_radius*sin(angle)
+            rotation.x = angle
         else:
             position.y = stunt_start_y + sin(progress*PI)*5.2
             rotation.x = lerpf(rotation.x,0.0,delta*2.0)
         if progress >= 1.0:
             stunt_time = 0.0
             position.y = 0.35
+            position.z = 2.0
             rotation.x = 0.0
     else:
         position.y = move_toward(position.y,0.35,delta*8.0)
