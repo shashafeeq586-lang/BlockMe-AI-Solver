@@ -96,7 +96,7 @@ func _make_car() -> void:
 func _make_obstacles() -> void:
     for i in range(16):
         var obstacle := Node3D.new()
-        var lane := [-3.0, 0.0, 3.0][i % 3]
+        var lane: float = [-3.0, 0.0, 3.0][i % 3]
         obstacle.position = Vector3(lane, 0, 0)
         _box(obstacle, Vector3(1.8, 1.2, 1.8), Vector3(0, 0.6, 0), Color(1, 0.3, 0.05))
         add_child(obstacle)
