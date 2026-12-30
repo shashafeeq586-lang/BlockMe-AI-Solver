@@ -18,10 +18,18 @@ jobs:
           java-version: '17'
       - name: Install Android SDK packages
         run: |
+          set -e
+          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_MANAGER" ]; then
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o /tmp/android-tools.zip
+            unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+            mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          fi
           set +o pipefail
-          yes | sdkmanager --licenses
+          yes | "$SDK_MANAGER" --sdk_root="$ANDROID_HOME" --licenses
           set -o pipefail
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          "$SDK_MANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
