@@ -16,6 +16,7 @@ var traffic_lane: Array[float] = []
 var stunt_z: Array[float] = []
 var stunt_type: Array[int] = []
 var stunt_done: Array[bool] = []
+var stunt_visuals: Array[Node3D] = []
 var engine_audio: AudioStreamPlayer
 var music_audio: AudioStreamPlayer
 var collision_audio: AudioStreamPlayer
@@ -251,12 +252,14 @@ func _build_stunts() -> void:
             ring.rotation.x = PI/2.0
             ring.material_override = _material(Color(0.95,0.05,0.72),2.7)
             add_child(ring)
+            stunt_visuals.append(ring)
             _mesh_box(self,Vector3(5.0,0.25,3.0),Vector3(0,0.35,-zpos+5.0),Color(0.02,0.65,0.95),1.7)
         else:
             var ramp := Node3D.new()
             ramp.position = Vector3(0,0,-zpos)
             ramp.rotation.x = -0.22
             add_child(ramp)
+            stunt_visuals.append(ramp)
             _mesh_box(ramp,Vector3(5.2,0.35,7.0),Vector3(0,0.8,0),Color(0.02,0.65,0.95),1.9)
             _mesh_box(ramp,Vector3(5.4,0.12,0.25),Vector3(0,1.0,-3.3),Color(1.0,0.05,0.55),2.4)
 
@@ -505,6 +508,7 @@ func _update_world_items() -> void:
                 _game_over()
                 return
     for i in range(stunt_z.size()):
+        stunt_visuals[i].position.z = car.position.z + distance - stunt_z[i]
         if not stunt_done[i] and absf(distance-stunt_z[i]) < 2.0:
             stunt_done[i] = true
             car.start_stunt(stunt_type[i] == 1)
