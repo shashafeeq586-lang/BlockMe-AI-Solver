@@ -16,11 +16,17 @@ var handling := 110
 var top_speed := 230
 var acceleration := 10
 var touch_braking := false
+const SAVE_PATH := "user://race_rush.cfg"
+var obstacles: Array[Node3D] = []
+var obstacle_distances: Array[float] = []
+var obstacle_hits: Array[bool] = []
 
 func _ready() -> void:
+    _load_progress()
     _make_world()
     _make_track()
     _make_car()
+    _make_obstacles()
     _make_hud()
     _show_garage()
 
@@ -86,6 +92,49 @@ func _make_car() -> void:
     for x in [-0.82, 0.82]:
         for z in [-0.85, 0.85]:
             _box(car, Vector3(0.28, 0.55, 0.48), Vector3(x, 0.3, z), Color(0.025, 0.025, 0.03))
+
+func _make_obstacles() -> void:
+    for i in range(16):
+        var obstacle := Node3D.new()
+        var lane := [-3.0, 0.0, 3.0][i % 3]
+        obstacle.position = Vector3(lane, 0, 0)
+        _box(obstacle, Vector3(1.8, 1.2, 1.8), Vector3(0, 0.6, 0), Color(1, 0.3, 0.05))
+        add_child(obstacle)
+        obstacles.append(obstacle)
+        obstacle_distances.append(60.0 + i * 70.0)
+        obstacle_hits.append(false)
+    _update_obstacles()
+
+func _update_obstacles() -> void:
+    for i in range(obstacles.size()):
+        var obstacle := obstacles[i]
+        obstacle.position.z = car.position.z + distance - obstacle_distances[i]
+        obstacle.visible = racing and not obstacle_hits[i] and obstacle.position.z > -150.0 and obstacle.position.z < 8.0
+        if obstacle.visible and absf(obstacle.position.z - car.position.z) < 2.3 and absf(obstacle.position.x - car.position.x) < 1.7:
+            obstacle_hits[i] = true
+            obstacle.visible = false
+            car.current_speed *= 0.45
+
+func _load_progress() -> void:
+    var config := ConfigFile.new()
+    if config.load(SAVE_PATH) != OK:
+        return
+    level = maxi(1, int(config.get_value("progress", "level", 1)))
+    coins = maxi(0, int(config.get_value("progress", "coins", 70)))
+    handling = maxi(1, int(config.get_value("upgrades", "handling", 110)))
+    top_speed = maxi(10, int(config.get_value("upgrades", "top_speed", 230)))
+    acceleration = maxi(1, int(config.get_value("upgrades", "acceleration", 10)))
+
+func _save_progress() -> void:
+    var config := ConfigFile.new()
+    config.set_value("progress", "level", level)
+    config.set_value("progress", "coins", coins)
+    config.set_value("upgrades", "handling", handling)
+    config.set_value("upgrades", "top_speed", top_speed)
+    config.set_value("upgrades", "acceleration", acceleration)
+    var error := config.save(SAVE_PATH)
+    if error != OK:
+        push_warning("Could not save race progress: %s" % error)
 
 func _make_hud() -> void:
     hud = CanvasLayer.new()
@@ -160,6 +209,8 @@ func _button(parent: Control, caption: String, y: float, action: Callable) -> vo
 func _show_garage() -> void:
     racing = false
     car.driving = false
+    for obstacle in obstacles:
+        obstacle.visible = false
     status_label.text = "RACE RUSH 3D  |  LEVEL %d" % level
     speed_label.text = "%d COINS" % coins
     var menu := _overlay("GARAGE\n\nHandling: %d    Top Speed: %d    Acc: %d\n\nUpgrade your car and start the next race." % [handling, top_speed, acceleration])
@@ -173,10 +224,14 @@ func _start_race() -> void:
         menu.queue_free()
     racing = true
     distance = 0.0
+    for i in range(road_segments.size()):
+        road_segments[i].position.z = -float(i) * 24.0
+    obstacle_hits.fill(false)
     car.reset_car()
     car.configure(top_speed, acceleration, handling)
     car.driving = true
     touch_braking = false
+    _update_obstacles()
     progress_bar.value = 0
     status_label.text = "LEVEL %d  |  RACE" % level
 
@@ -186,6 +241,7 @@ func _upgrade() -> void:
         handling += 5
         top_speed += 10
         acceleration += 1
+        _save_progress()
     _show_garage()
 
 func _show_store() -> void:
@@ -197,6 +253,9 @@ func _finish_race() -> void:
     car.driving = false
     coins += 95
     level += 1
+    _save_progress()
+    for obstacle in obstacles:
+        obstacle.visible = false
     var menu := _overlay("RACE COMPLETE!\n\nREWARD: +95 COINS\nLEVEL UNLOCKED: %d\n\nOptional bonus: +200 coins after a verified rewarded ad." % level)
     _button(menu, "CONTINUE", 700, _show_garage)
     _button(menu, "BONUS AD — NOT CONNECTED", 800, _show_garage)
@@ -215,6 +274,7 @@ func _process(delta: float) -> void:
     if keyboard_steer != 0.0:
         car.steer(keyboard_steer * 5.0)
     distance += car.current_speed * delta
+    _update_obstacles()
     progress_bar.value = distance
     speed_label.text = "%d km/h" % int(car.current_speed * 6.05)
     for segment in road_segments:
