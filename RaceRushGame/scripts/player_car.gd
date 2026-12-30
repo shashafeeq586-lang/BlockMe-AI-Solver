@@ -1,38 +1,45 @@
 extends CharacterBody3D
 
-var max_speed := 38.0
+var max_speed := 46.0
 var acceleration_rate := 10.0
 var handling := 110.0
 var current_speed := 0.0
 var target_x := 0.0
 var driving := false
 var braking := false
+var steering_visual := 0.0
 
 func configure(speed_stat: float, acceleration_stat: float, handling_stat: float) -> void:
-    max_speed = maxf(10.0, speed_stat * 0.2)
-    acceleration_rate = maxf(1.0, acceleration_stat)
-    handling = handling_stat
+    max_speed = clampf(speed_stat * 0.2, 20.0, 62.0)
+    acceleration_rate = clampf(acceleration_stat, 3.0, 28.0)
+    handling = clampf(handling_stat, 60.0, 220.0)
 
 func reset_car() -> void:
     current_speed = 0.0
     target_x = 0.0
+    steering_visual = 0.0
     braking = false
     driving = false
     velocity = Vector3.ZERO
     position = Vector3(0, 0.35, 2)
     rotation = Vector3.ZERO
 
-func steer(relative_x: float) -> void:
-    target_x = clampf(target_x + relative_x * 0.012, -4.2, 4.2)
+func steer(amount: float) -> void:
+    target_x = clampf(target_x + amount * 0.012, -4.35, 4.35)
+    steering_visual = clampf(amount, -8.0, 8.0)
 
 func _physics_process(delta: float) -> void:
     if not driving:
         velocity = Vector3.ZERO
         return
     var desired_speed := 0.0 if braking else max_speed
-    current_speed = move_toward(current_speed, desired_speed, acceleration_rate * (2.5 if braking else 1.0) * delta)
-    var steer_speed := (target_x - position.x) * handling * 0.12
-    velocity = Vector3(steer_speed, 0, 0)
+    var rate := acceleration_rate * (2.8 if braking else 1.0)
+    current_speed = move_toward(current_speed, desired_speed, rate * delta)
+    var error_x := target_x - position.x
+    var lateral_speed := clampf(error_x * handling * 0.12, -handling * 0.045, handling * 0.045)
+    velocity = Vector3(lateral_speed, 0.0, 0.0)
     move_and_slide()
-    position.x = clampf(position.x, -4.2, 4.2)
-    rotation.z = lerpf(rotation.z, -velocity.x * 0.025, 5.0 * delta)
+    position.x = clampf(position.x, -4.35, 4.35)
+    var desired_roll := clampf(-lateral_speed * 0.025, -0.16, 0.16)
+    rotation.z = lerpf(rotation.z, desired_roll, minf(1.0, 5.0 * delta))
+    steering_visual = move_toward(steering_visual, 0.0, 20.0 * delta)
