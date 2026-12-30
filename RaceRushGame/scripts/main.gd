@@ -1,7 +1,7 @@
 extends Node3D
 
 const CAR_SCRIPT = preload("res://scripts/player_car.gd")
-var car: CharacterBody3D
+var car = CAR_SCRIPT.new()
 var road_segments: Array[Node3D] = []
 var hud: CanvasLayer
 var status_label: Label
@@ -15,6 +15,7 @@ var coins := 70
 var handling := 110
 var top_speed := 230
 var acceleration := 10
+var touch_braking := false
 
 func _ready() -> void:
     _make_world()
@@ -72,8 +73,12 @@ func _make_track() -> void:
             _box(self, Vector3(0.5, 1.8, 0.5), Vector3(side * 8.0, 0.8, -float(i) * 10.0), Color(0.12, 0.48, 0.22))
 
 func _make_car() -> void:
-    car = CharacterBody3D.new()
-    car.set_script(CAR_SCRIPT)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(1.7, 1.0, 2.8)
+    collision.shape = shape
+    collision.position = Vector3(0, 0.55, 0)
+    car.add_child(collision)
     car.position = Vector3(0, 0.35, 2)
     add_child(car)
     _box(car, Vector3(1.65, 0.55, 2.8), Vector3(0, 0.55, 0), Color(0.02, 0.32, 0.95))
@@ -102,6 +107,13 @@ func _make_hud() -> void:
     progress_bar.size = Vector2(360, 22)
     progress_bar.max_value = finish_distance
     hud.add_child(progress_bar)
+    var brake := Button.new()
+    brake.text = "BRAKE"
+    brake.position = Vector2(470, 1010)
+    brake.size = Vector2(220, 120)
+    brake.button_down.connect(_brake_down)
+    brake.button_up.connect(_brake_up)
+    hud.add_child(brake)
     var banner := ColorRect.new()
     banner.name = "AdMobBannerReservedSlot"
     banner.color = Color(0.04, 0.07, 0.12, 1)
@@ -147,6 +159,7 @@ func _button(parent: Control, caption: String, y: float, action: Callable) -> vo
 
 func _show_garage() -> void:
     racing = false
+    car.driving = false
     status_label.text = "RACE RUSH 3D  |  LEVEL %d" % level
     speed_label.text = "%d COINS" % coins
     var menu := _overlay("GARAGE\n\nHandling: %d    Top Speed: %d    Acc: %d\n\nUpgrade your car and start the next race." % [handling, top_speed, acceleration])
@@ -160,13 +173,18 @@ func _start_race() -> void:
         menu.queue_free()
     racing = true
     distance = 0.0
-    car.position = Vector3(0, 0.35, 2)
+    car.reset_car()
+    car.configure(top_speed, acceleration, handling)
+    car.driving = true
+    touch_braking = false
+    progress_bar.value = 0
     status_label.text = "LEVEL %d  |  RACE" % level
 
 func _upgrade() -> void:
     if coins >= 50:
         coins -= 50
         handling += 5
+        top_speed += 10
         acceleration += 1
     _show_garage()
 
@@ -176,20 +194,31 @@ func _show_store() -> void:
 
 func _finish_race() -> void:
     racing = false
+    car.driving = false
     coins += 95
     level += 1
     var menu := _overlay("RACE COMPLETE!\n\nREWARD: +95 COINS\nLEVEL UNLOCKED: %d\n\nOptional bonus: +200 coins after a verified rewarded ad." % level)
     _button(menu, "CONTINUE", 700, _show_garage)
     _button(menu, "BONUS AD — NOT CONNECTED", 800, _show_garage)
 
+func _brake_down() -> void:
+    touch_braking = true
+
+func _brake_up() -> void:
+    touch_braking = false
+
 func _process(delta: float) -> void:
     if not racing:
         return
-    distance += 38.0 * delta
+    car.braking = touch_braking or Input.is_key_pressed(KEY_SPACE)
+    var keyboard_steer := Input.get_axis("ui_left", "ui_right")
+    if keyboard_steer != 0.0:
+        car.steer(keyboard_steer * 5.0)
+    distance += car.current_speed * delta
     progress_bar.value = distance
-    speed_label.text = "%d km/h" % int(190 + sin(Time.get_ticks_msec() / 400.0) * 35)
+    speed_label.text = "%d km/h" % int(car.current_speed * 6.05)
     for segment in road_segments:
-        segment.position.z += 38.0 * delta
+        segment.position.z += car.current_speed * delta
         if segment.position.z > 24:
             segment.position.z -= 192
     if distance >= finish_distance:
@@ -199,6 +228,6 @@ func _unhandled_input(event: InputEvent) -> void:
     if not racing:
         return
     if event is InputEventScreenDrag:
-        car.position.x = clamp(car.position.x + event.relative.x * 0.012, -4.2, 4.2)
+        car.steer(event.relative.x)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-        car.position.x = clamp(car.position.x + event.relative.x * 0.012, -4.2, 4.2)
+        car.steer(event.relative.x)
