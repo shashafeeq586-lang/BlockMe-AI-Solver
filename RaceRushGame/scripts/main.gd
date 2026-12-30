@@ -10,6 +10,15 @@ var hazard_z: Array[float] = []
 var hazard_lane: Array[float] = []
 var hazard_kind: Array[int] = []
 var hazard_done: Array[bool] = []
+var traffic_cars: Array[Node3D] = []
+var traffic_z: Array[float] = []
+var traffic_lane: Array[float] = []
+var stunt_z: Array[float] = []
+var stunt_type: Array[int] = []
+var stunt_done: Array[bool] = []
+var engine_audio: AudioStreamPlayer
+var music_audio: AudioStreamPlayer
+var collision_audio: AudioStreamPlayer
 var pickups: Array[Node3D] = []
 var pickup_z: Array[float] = []
 var pickup_lane: Array[float] = []
@@ -42,6 +51,8 @@ func _ready() -> void:
     _build_track()
     _build_car()
     _build_hazards()
+    _build_stunts()
+    _build_audio()
     _build_pickups()
     _build_hud()
     _show_garage()
@@ -126,6 +137,7 @@ func _build_track() -> void:
         for z in [-8.0,0.0,8.0]:
             _mesh_box(seg, Vector3(0.07,0.025,3.0), Vector3(0,-0.045,z), Color(0.55,0.65,0.8))
         road_segments.append(seg)
+    # Actual stunt structures are built in _build_stunts().
     # Neon jump ramps and loop landmarks beside the racing line.
     for i in range(4):
         var ramp := Node3D.new()
@@ -163,11 +175,29 @@ func _draw_car() -> void:
     _mesh_box(car,Vector3(1.75,0.52,2.9),Vector3(0,0.55,0),body_color,0.35)
     _mesh_box(car,Vector3(1.18,0.5,1.35),Vector3(0,1.0,0.12),Color(0.015,0.07,0.13))
     _mesh_box(car,Vector3(1.82,0.09,0.16),Vector3(0,0.7,-1.4),Color(0.0,0.9,1.0),2.0)
-    for x in [-0.88,0.88]:
-        for z in [-0.92,0.92]:
-            _mesh_cylinder(car,0.31,0.22,Vector3(x,0.3,z),Color(0.012,0.014,0.025))
-    for x in [-0.55,0.55]:
-        _mesh_box(car,Vector3(0.28,0.16,0.08),Vector3(x,0.62,1.48),Color(1.0,0.06,0.04),2.0)
+    # Low, sculpted sports-car body with hood, cabin, glass, splitter and rear aero.
+    _mesh_box(car,Vector3(1.78,0.42,3.15),Vector3(0,0.52,0),body_color,0.45)
+    _mesh_box(car,Vector3(1.55,0.24,1.05),Vector3(0,0.76,0.88),body_color,0.25)
+    _mesh_box(car,Vector3(1.36,0.48,1.42),Vector3(0,0.94,-0.12),Color(0.012,0.045,0.075))
+    _mesh_box(car,Vector3(1.12,0.34,0.06),Vector3(0,1.04,0.62),Color(0.04,0.18,0.25),0.3)
+    _mesh_box(car,Vector3(1.1,0.3,0.06),Vector3(0,1.04,-0.83),Color(0.04,0.18,0.25),0.3)
+    _mesh_box(car,Vector3(1.82,0.12,0.36),Vector3(0,0.31,1.67),Color(0.008,0.012,0.025))
+    _mesh_box(car,Vector3(1.9,0.09,0.22),Vector3(0,0.83,-1.48),Color(0.01,0.015,0.03))
+    _mesh_box(car,Vector3(1.5,0.08,0.12),Vector3(0,1.22,-1.27),body_color)
+    for x in [-0.91,0.91]:
+        _mesh_box(car,Vector3(0.12,0.22,0.48),Vector3(x,0.68,-0.22),body_color)
+        _mesh_box(car,Vector3(0.32,0.1,0.28),Vector3(x*0.78,0.65,1.43),Color(0.72,0.9,1.0),2.0)
+        _mesh_box(car,Vector3(0.28,0.12,0.22),Vector3(x*0.78,0.62,-1.56),Color(1.0,0.025,0.015),2.4)
+    for x in [-0.9,0.9]:
+        for z in [-1.0,1.0]:
+            var wheel := _mesh_cylinder(car,0.34,0.24,Vector3(x,0.31,z),Color(0.008,0.01,0.018))
+            wheel.rotation.z = PI/2.0
+            var rim := _mesh_cylinder(car,0.19,0.255,Vector3(x*1.005,0.31,z),Color(0.38,0.48,0.58),0.25)
+            rim.rotation.z = PI/2.0
+            var hub := _mesh_cylinder(car,0.07,0.27,Vector3(x*1.01,0.31,z),Color(0.02,0.8,1.0),1.4)
+            hub.rotation.z = PI/2.0
+    _mesh_box(car,Vector3(0.16,0.08,0.18),Vector3(0,0.28,-1.55),Color(0.9,0.9,1.0),0.4)
+    _mesh_box(car,Vector3(0.16,0.08,0.18),Vector3(0,0.28,1.55),Color(0.9,0.9,1.0),0.4)
 
 func _build_hazards() -> void:
     for i in range(18):
@@ -188,6 +218,83 @@ func _build_hazards() -> void:
         hazard_lane.append(lane)
         hazard_kind.append(kind)
         hazard_done.append(false)
+    # AI traffic vehicles use independent lanes and overtake / drift over time.
+    for i in range(7):
+        var traffic := Node3D.new()
+        add_child(traffic)
+        var paint := [Color(0.05,0.65,1.0),Color(1.0,0.12,0.22),Color(0.95,0.72,0.08)][i%3]
+        _mesh_box(traffic,Vector3(1.65,0.58,3.0),Vector3(0,0.58,0),paint,0.25)
+        _mesh_box(traffic,Vector3(1.18,0.52,1.35),Vector3(0,1.05,-0.1),Color(0.012,0.055,0.09))
+        for x in [-0.86,0.86]:
+            for z in [-0.95,0.95]:
+                var wheel := _mesh_cylinder(traffic,0.28,0.2,Vector3(x,0.28,z),Color(0.008,0.01,0.018))
+                wheel.rotation.z = PI/2.0
+        traffic_cars.append(traffic)
+        traffic_z.append(115.0 + float(i)*185.0)
+        traffic_lane.append([-3.0,0.0,3.0][i%3])
+
+func _build_stunts() -> void:
+    # Each trigger has a visible ramp or full vertical loop on the road.
+    for i in range(6):
+        var is_loop := i%2 == 1
+        var zpos := 190.0 + float(i)*205.0
+        stunt_z.append(zpos)
+        stunt_type.append(1 if is_loop else 0)
+        stunt_done.append(false)
+        if is_loop:
+            var ring := MeshInstance3D.new()
+            var torus := TorusMesh.new()
+            torus.inner_radius = 2.25
+            torus.outer_radius = 2.55
+            ring.mesh = torus
+            ring.position = Vector3(0,2.65,-zpos)
+            ring.rotation.x = PI/2.0
+            ring.material_override = _material(Color(0.95,0.05,0.72),2.7)
+            add_child(ring)
+            _mesh_box(self,Vector3(5.0,0.25,3.0),Vector3(0,0.35,-zpos+5.0),Color(0.02,0.65,0.95),1.7)
+        else:
+            var ramp := Node3D.new()
+            ramp.position = Vector3(0,0,-zpos)
+            ramp.rotation.x = -0.22
+            add_child(ramp)
+            _mesh_box(ramp,Vector3(5.2,0.35,7.0),Vector3(0,0.8,0),Color(0.02,0.65,0.95),1.9)
+            _mesh_box(ramp,Vector3(5.4,0.12,0.25),Vector3(0,1.0,-3.3),Color(1.0,0.05,0.55),2.4)
+
+func _make_wave(freq: float, duration: float, looping: bool, volume: float) -> AudioStreamWAV:
+    var rate := 22050
+    var count := int(rate*duration)
+    var bytes := PackedByteArray()
+    bytes.resize(count*2)
+    for i in range(count):
+        var t := float(i)/float(rate)
+        var envelope := 1.0
+        if not looping:
+            envelope = 1.0 - float(i)/float(count)
+        var sample := sin(TAU*freq*t) * volume * envelope
+        bytes.encode_s16(i*2,int(sample*32767.0))
+    var wav := AudioStreamWAV.new()
+    wav.format = AudioStreamWAV.FORMAT_16_BITS
+    wav.mix_rate = rate
+    wav.stereo = false
+    wav.data = bytes
+    if looping:
+        wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+    return wav
+
+func _build_audio() -> void:
+    engine_audio = AudioStreamPlayer.new()
+    engine_audio.stream = _make_wave(72.0,1.0,true,0.10)
+    engine_audio.volume_db = -3.0
+    add_child(engine_audio)
+    music_audio = AudioStreamPlayer.new()
+    music_audio.stream = _make_wave(110.0,2.0,true,0.035)
+    music_audio.volume_db = -8.0
+    add_child(music_audio)
+    collision_audio = AudioStreamPlayer.new()
+    collision_audio.stream = _make_wave(95.0,0.28,false,0.45)
+    collision_audio.volume_db = -1.0
+    add_child(collision_audio)
+    music_audio.play()
 
 func _build_pickups() -> void:
     for i in range(42):
@@ -334,11 +441,16 @@ func _start_race() -> void:
     for i in range(road_segments.size()):
         road_segments[i].position.z = -float(i)*24.0
     hazard_done.fill(false)
+    stunt_done.fill(false)
     car.reset_car()
     car.configure(top_speed,acceleration,handling)
     car.driving = true
     _set_hazards_visible(true)
+    for t in traffic_cars:
+        t.visible = true
     _update_world_items()
+    if not engine_audio.playing:
+        engine_audio.play()
     distance_bar.value = 0
     title_label.text = "LEVEL %d   |   3 LIVES" % level
 
@@ -370,9 +482,33 @@ func _update_world_items() -> void:
             h.visible = false
             health -= 1
             car.current_speed *= 0.35
+            if collision_audio.playing:
+                collision_audio.stop()
+            collision_audio.play()
             if health <= 0:
                 _game_over()
                 return
+    for i in range(traffic_cars.size()):
+        var traffic := traffic_cars[i]
+        var phase := sin(distance*0.008 + float(i)*1.7)
+        traffic.position.x = traffic_lane[i] + phase*0.72
+        traffic.position.z = car.position.z + distance - traffic_z[i]
+        traffic.visible = racing and traffic.position.z > -170.0 and traffic.position.z < 12.0
+        if traffic.visible and absf(traffic.position.z-car.position.z)<2.25 and absf(traffic.position.x-car.position.x)<1.65:
+            traffic.visible = false
+            health -= 1
+            car.current_speed *= 0.38
+            if collision_audio.playing:
+                collision_audio.stop()
+            collision_audio.play()
+            if health <= 0:
+                _game_over()
+                return
+    for i in range(stunt_z.size()):
+        if not stunt_done[i] and absf(distance-stunt_z[i]) < 2.0:
+            stunt_done[i] = true
+            car.start_stunt(stunt_type[i] == 1)
+            score += 500 if stunt_type[i] == 1 else 250
     for i in range(pickups.size()):
         var p := pickups[i]
         p.position.z = car.position.z + distance - pickup_z[i]
@@ -386,6 +522,8 @@ func _update_world_items() -> void:
 func _game_over() -> void:
     racing = false
     car.driving = false
+    if engine_audio.playing:
+        engine_audio.stop()
     best_distance = maxf(best_distance,distance)
     _save_game()
     var menu := _make_menu("RACE OVER\n\nDISTANCE: %dm\nSCORE: %d\nCOINS: %d\n\nUpgrade your car and try again!" % [int(distance),score,coins])
@@ -439,6 +577,7 @@ func _process(delta: float) -> void:
     _update_world_items()
     distance_bar.value = distance
     speed_label.text = "%d km/h" % int(car.current_speed*6.0)
+    engine_audio.pitch_scale = clampf(0.75 + car.current_speed/65.0,0.75,1.8)
     coins_label.text = "COINS %d   SCORE %d   LIVES %d" % [coins,score,health]
     if distance >= race_length:
         _finish_race()
