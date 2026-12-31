@@ -234,6 +234,14 @@ func _draw_car() -> void:
     _mesh_box(car,Vector3(1.82,0.12,0.36),Vector3(0,0.31,1.67),Color(0.008,0.012,0.025))
     _mesh_box(car,Vector3(1.9,0.09,0.22),Vector3(0,0.83,-1.48),Color(0.01,0.015,0.03))
     _mesh_box(car,Vector3(1.5,0.08,0.12),Vector3(0,1.22,-1.27),body_color)
+    # Raised rear wing and angled glass give the silhouette more depth.
+    for x in [-0.65,0.65]:
+        _mesh_box(car,Vector3(0.10,0.22,0.12),Vector3(x,1.10,-1.32),Color(0.015,0.025,0.045))
+        _mesh_box(car,Vector3(0.13,0.15,0.28),Vector3(x*1.15,0.88,0.35),body_color)
+    _mesh_box(car,Vector3(1.65,0.10,0.38),Vector3(0,1.22,-1.35),Color(0.025,0.04,0.06))
+    for x in [-0.65,0.65]:
+        _mesh_box(car,Vector3(0.12,0.12,0.32),Vector3(x,0.25,-1.64),Color(0.12,0.14,0.16))
+        _mesh_box(car,Vector3(0.22,0.08,0.10),Vector3(x,0.69,-1.68),Color(1.0,0.12,0.04),2.0)
     for x in [-0.91,0.91]:
         _mesh_box(car,Vector3(0.12,0.22,0.48),Vector3(x,0.68,-0.22),body_color)
         _mesh_box(car,Vector3(0.32,0.1,0.28),Vector3(x*0.78,0.65,1.43),Color(0.72,0.9,1.0),2.0)
@@ -468,10 +476,13 @@ func _show_garage() -> void:
     paused = false
     car.driving = false
     _set_hazards_visible(false)
-    for t in traffic_cars:
-        t.visible = false
-    camera.position = Vector3(5,3.2,8)
-    camera.look_at(car.global_position + Vector3(0,0.7,0))
+    for i in range(traffic_cars.size()):
+        var t := traffic_cars[i]
+        t.visible = i < 3
+        if i < 3:
+            t.position = Vector3([-3.2,0.0,3.2][i],0,[-16.0,-28.0,-16.0][i])
+    camera.position = Vector3(0,5.8,11.5)
+    camera.look_at(car.global_position + Vector3(0,0.5,-12.0))
     title_label.text = "⚙"
     speed_label.text = ""
     coins_label.text = ""
