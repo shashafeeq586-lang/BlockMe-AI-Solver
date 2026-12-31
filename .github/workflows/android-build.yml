@@ -55,8 +55,11 @@ jobs:
           EOF
       - name: Import and smoke test
         run: |
-          godot --headless --path RaceRushGame --editor --quit
-          godot --headless --path RaceRushGame --quit-after 120
+          set -o pipefail
+          godot --headless --path RaceRushGame --editor --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/godot-import.log; then exit 1; fi
+          godot --headless --path RaceRushGame --quit-after 120 2>&1 | tee /tmp/godot-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/godot-smoke.log; then exit 1; fi
       - name: Export debug APK
         run: godot --verbose --headless --path RaceRushGame --export-debug "Android" "$GITHUB_WORKSPACE/RaceRushGame/build/race-rush.apk"
       - uses: actions/upload-artifact@v4
