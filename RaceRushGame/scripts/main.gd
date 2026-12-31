@@ -47,6 +47,8 @@ var acceleration := 10.0
 var racing := false
 var paused := false
 var braking := false
+var throttle := false
+var boost_time := 0.0
 var health := 3
 var score := 0
 var city_nodes: Array[Node3D] = []
@@ -368,18 +370,20 @@ func _build_hud() -> void:
     distance_bar.max_value = race_length
     hud.add_child(distance_bar)
     var brake := Button.new()
-    brake.text = "BRAKE"
+    brake.text = "BOOST"
     brake.position = Vector2(490,1010)
     brake.size = Vector2(205,125)
-    brake.button_down.connect(func(): braking = true)
-    brake.button_up.connect(func(): braking = false)
+    brake.pressed.connect(func():
+        if racing and not paused:
+            boost_time = 2.0
+    )
     hud.add_child(brake)
     var jump_btn := Button.new()
     jump_btn.text = "JUMP"
     jump_btn.position = Vector2(490,865)
     jump_btn.size = Vector2(205,120)
     jump_btn.pressed.connect(_jump_button)
-    hud.add_child(jump_btn)
+    jump_btn.visible = false
     var pause_btn := Button.new()
     pause_btn.text = "Ⅱ"
     pause_btn.position = Vector2(620,145)
@@ -534,6 +538,8 @@ func _start_race() -> void:
     for item in hud.get_children():
         if item is Button or item is ProgressBar:
             item.visible = true
+            if item is Button and item.text == "JUMP":
+                item.visible = false
     camera.position = Vector3(0,6.3,12.5)
     camera.rotation_degrees = Vector3(-22,0,0)
     racing = true
@@ -542,6 +548,8 @@ func _start_race() -> void:
     score = 0
     health = 3
     braking = false
+    throttle = false
+    boost_time = 0.0
     for i in range(road_segments.size()):
         road_segments[i].position.z = -float(i)*24.0
     hazard_done.fill(false)
@@ -576,6 +584,8 @@ func _pause_game() -> void:
         for item in hud.get_children():
             if item is Button or item is ProgressBar:
                 item.visible = true
+                if item is Button and item.text == "JUMP":
+                    item.visible = false
 
 func _set_hazards_visible(show_items: bool) -> void:
     for h in hazards:
@@ -685,7 +695,10 @@ func _process(delta: float) -> void:
             loading_layer.queue_free()
     if not racing or paused:
         return
-    car.braking = braking or Input.is_key_pressed(KEY_SPACE)
+    boost_time = maxf(0.0, boost_time - delta)
+    car.braking = not (throttle or Input.is_key_pressed(KEY_SPACE))
+    if boost_time > 0.0 and not car.braking:
+        car.current_speed = move_toward(car.current_speed, car.max_speed * 1.35, car.acceleration_rate * 3.0 * delta)
     distance += car.current_speed*delta
     for seg in road_segments:
         seg.position.z += car.current_speed*delta
@@ -698,6 +711,14 @@ func _process(delta: float) -> void:
     coins_label.text = "COINS %d   SCORE %d   LIVES %d" % [coins,score,health]
     if distance >= race_length:
         _finish_race()
+
+func _input(event: InputEvent) -> void:
+    if not racing or paused:
+        return
+    if event is InputEventScreenTouch:
+        throttle = event.pressed
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        throttle = event.pressed
 
 func _unhandled_input(event: InputEvent) -> void:
     if not racing or paused:
