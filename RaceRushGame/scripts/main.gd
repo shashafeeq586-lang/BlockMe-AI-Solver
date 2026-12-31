@@ -48,6 +48,9 @@ var racing := false
 var paused := false
 var braking := false
 var throttle := false
+var drive_touch := -1
+var drive_pointer_x := 0.0
+var boost_button: Button
 var boost_time := 0.0
 var health := 3
 var score := 0
@@ -222,9 +225,6 @@ func _draw_car() -> void:
         if child is MeshInstance3D:
             child.queue_free()
     var body_color: Color = car_colors[selected_car]
-    _mesh_box(car,Vector3(1.75,0.52,2.9),Vector3(0,0.55,0),body_color,0.35)
-    _mesh_box(car,Vector3(1.18,0.5,1.35),Vector3(0,1.0,0.12),Color(0.015,0.07,0.13))
-    _mesh_box(car,Vector3(1.82,0.09,0.16),Vector3(0,0.7,-1.4),Color(0.0,0.9,1.0),2.0)
     # Low, sculpted sports-car body with hood, cabin, glass, splitter and rear aero.
     _mesh_box(car,Vector3(1.78,0.42,3.15),Vector3(0,0.52,0),body_color,0.45)
     _mesh_box(car,Vector3(1.55,0.24,1.05),Vector3(0,0.76,0.88),body_color,0.25)
@@ -395,6 +395,7 @@ func _build_hud() -> void:
     distance_bar.max_value = race_length
     hud.add_child(distance_bar)
     var brake := Button.new()
+    boost_button = brake
     brake.text = "BOOST"
     brake.position = Vector2(490,1010)
     brake.size = Vector2(205,125)
@@ -409,15 +410,6 @@ func _build_hud() -> void:
     jump_btn.size = Vector2(205,120)
     jump_btn.pressed.connect(_jump_button)
     jump_btn.visible = false
-    var ad_slot := ColorRect.new()
-    ad_slot.color = Color(0.025,0.04,0.08)
-    ad_slot.position = Vector2(0,1190)
-    ad_slot.size = Vector2(720,90)
-    hud.add_child(ad_slot)
-    var ad_text := Label.new()
-    ad_text.text = "AD SPACE (AD NETWORK NOT CONNECTED)"
-    ad_text.position = Vector2(155,30)
-    ad_slot.add_child(ad_text)
 
 func _jump_button() -> void:
     if racing and not paused:
@@ -581,6 +573,7 @@ func _start_race() -> void:
     health = 3
     braking = false
     throttle = false
+    drive_touch = -1
     boost_time = 0.0
     for i in range(road_segments.size()):
         road_segments[i].position.z = -float(i)*24.0
@@ -745,21 +738,32 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
     if not racing or paused:
+        throttle = false
+        drive_touch = -1
         return
     if event is InputEventScreenTouch:
-        throttle = event.pressed
+        if event.pressed:
+            if drive_touch == -1 and not boost_button.get_global_rect().has_point(event.position):
+                drive_touch = event.index
+                drive_pointer_x = event.position.x
+                throttle = true
+        elif event.index == drive_touch:
+            drive_touch = -1
+            throttle = false
+    elif event is InputEventScreenDrag and event.index == drive_touch:
+        car.steer(event.position.x - drive_pointer_x)
+        drive_pointer_x = event.position.x
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        throttle = event.pressed
-
-func _unhandled_input(event: InputEvent) -> void:
-    if not racing or paused:
-        return
-    if event is InputEventScreenDrag:
-        car.steer(event.relative.x)
-    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-        car.steer(event.relative.x)
+        if event.pressed and not boost_button.get_global_rect().has_point(event.position):
+            throttle = true
+            drive_pointer_x = event.position.x
+        elif not event.pressed:
+            throttle = false
+    elif event is InputEventMouseMotion and throttle and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        car.steer(event.position.x - drive_pointer_x)
+        drive_pointer_x = event.position.x
     elif event is InputEventKey and event.pressed:
         if event.keycode == KEY_LEFT:
-            car.steer(-2.0)
+            car.steer(-20.0)
         elif event.keycode == KEY_RIGHT:
-            car.steer(2.0)
+            car.steer(20.0)
