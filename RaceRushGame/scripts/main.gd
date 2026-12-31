@@ -80,7 +80,7 @@ func _build_loading() -> void:
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     loading_layer.add_child(bg)
     var logo := Label.new()
-    logo.text = "RACE\nMASTER"
+    logo.text = "RACE\nRUSH"
     logo.position = Vector2(100,280)
     logo.size = Vector2(520,230)
     logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -509,6 +509,8 @@ func _neon_button(parent: Control, caption: String, pos: Vector2, color: Color, 
     button.text = caption
     button.position = pos
     button.size = Vector2(155,105)
+    if caption.begins_with("MUSIC"):
+        button.size = Vector2(360,105)
     _style_button(button,color)
     button.pressed.connect(action)
     parent.add_child(button)
