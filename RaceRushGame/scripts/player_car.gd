@@ -7,6 +7,7 @@ var current_speed := 0.0
 var target_x := 0.0
 var driving := false
 var braking := false
+var boosting := false
 var steering_visual := 0.0
 var stunt_time := 0.0
 var stunt_duration := 1.35
@@ -25,6 +26,8 @@ func reset_car() -> void:
     target_x = 0.0
     steering_visual = 0.0
     braking = false
+    boosting = false
+    stunt_time = 0.0
     driving = false
     velocity = Vector3.ZERO
     position = Vector3(0, 0.35, 2)
@@ -47,8 +50,8 @@ func _physics_process(delta: float) -> void:
     if not driving:
         velocity = Vector3.ZERO
         return
-    var desired_speed := 0.0 if braking else max_speed
-    var rate := acceleration_rate * (2.8 if braking else 1.0)
+    var desired_speed := 0.0 if braking else max_speed * (1.35 if boosting else 1.0)
+    var rate := acceleration_rate * (0.7 if braking else (3.0 if boosting else 1.0))
     current_speed = move_toward(current_speed, desired_speed, rate * delta)
     if stunt_time > 0.0:
         stunt_time += delta
