@@ -13,6 +13,8 @@ var hazard_done: Array[bool] = []
 var traffic_cars: Array[Node3D] = []
 var traffic_z: Array[float] = []
 var traffic_lane: Array[float] = []
+var traffic_done: Array[bool] = []
+var pickup_done: Array[bool] = []
 var stunt_z: Array[float] = []
 var stunt_type: Array[int] = []
 var stunt_done: Array[bool] = []
@@ -158,6 +160,9 @@ func _build_track() -> void:
         seg.position.z = -float(i) * 24.0
         add_child(seg)
         _mesh_box(seg, Vector3(12,0.35,24), Vector3(0,-0.25,0), Color(0.035,0.045,0.085))
+        for x in [-1.85,1.85]:
+            for z in [-8.0,0.0,8.0]:
+                _mesh_box(seg, Vector3(0.08,0.025,3.0), Vector3(x,-0.045,z), Color(0.72,0.78,0.88))
         for x in [-5.5,5.5]:
             _mesh_box(seg, Vector3(0.16,0.12,24), Vector3(x,-0.02,0), Color(0.0,0.82,1.0), 2.2)
         for z in [-8.0,0.0,8.0]:
@@ -259,6 +264,7 @@ func _build_hazards() -> void:
         traffic_cars.append(traffic)
         traffic_z.append(65.0 + float(i)*110.0)
         traffic_lane.append([-3.0,0.0,3.0][i%3])
+        traffic_done.append(false)
 
 func _build_stunts() -> void:
     # Each trigger has a visible ramp or full vertical loop on the road.
@@ -335,6 +341,7 @@ func _build_pickups() -> void:
         pickups.append(p)
         pickup_z.append(35.0+float(i)*29.0)
         pickup_lane.append(lane)
+        pickup_done.append(false)
 
 func _build_hud() -> void:
     hud = CanvasLayer.new()
@@ -407,7 +414,7 @@ func _jump_button() -> void:
 
 func _make_menu(message: String) -> Control:
     if is_instance_valid(menu_layer):
-        menu_layer.queue_free()
+        menu_layer.free()
     menu_layer = Control.new()
     menu_layer.name = "MenuOverlay"
     menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -523,7 +530,7 @@ func _daily_reward() -> void:
 
 func _start_race() -> void:
     if is_instance_valid(menu_layer):
-        menu_layer.queue_free()
+        menu_layer.free()
     for item in hud.get_children():
         if item is Button or item is ProgressBar:
             item.visible = true
@@ -539,6 +546,8 @@ func _start_race() -> void:
         road_segments[i].position.z = -float(i)*24.0
     hazard_done.fill(false)
     stunt_done.fill(false)
+    traffic_done.fill(false)
+    pickup_done.fill(false)
     car.reset_car()
     car.configure(top_speed,acceleration,handling)
     car.driving = true
@@ -563,7 +572,10 @@ func _pause_game() -> void:
         _add_button(menu,"QUIT TO GARAGE",820,_show_garage)
     else:
         if is_instance_valid(menu_layer):
-            menu_layer.queue_free()
+            menu_layer.free()
+        for item in hud.get_children():
+            if item is Button or item is ProgressBar:
+                item.visible = true
 
 func _set_hazards_visible(show_items: bool) -> void:
     for h in hazards:
@@ -590,8 +602,9 @@ func _update_world_items() -> void:
         var phase := sin(distance*0.008 + float(i)*1.7)
         traffic.position.x = traffic_lane[i] + phase*0.72
         traffic.position.z = car.position.z + distance - traffic_z[i]
-        traffic.visible = racing and traffic.position.z > -170.0 and traffic.position.z < 12.0
+        traffic.visible = racing and not traffic_done[i] and traffic.position.z > -170.0 and traffic.position.z < 12.0
         if traffic.visible and absf(traffic.position.z-car.position.z)<2.25 and absf(traffic.position.x-car.position.x)<1.65:
+            traffic_done[i] = true
             traffic.visible = false
             health -= 1
             car.current_speed *= 0.38
@@ -610,9 +623,10 @@ func _update_world_items() -> void:
     for i in range(pickups.size()):
         var p := pickups[i]
         p.position.z = car.position.z + distance - pickup_z[i]
-        p.visible = racing and p.position.z > -150.0 and p.position.z < 8.0
+        p.visible = racing and not pickup_done[i] and p.position.z > -150.0 and p.position.z < 8.0
         p.rotation.y += 0.035
         if p.visible and absf(p.position.z-car.position.z)<2.0 and absf(p.position.x-car.position.x)<1.5:
+            pickup_done[i] = true
             p.visible = false
             coins += 1
             score += 100
@@ -679,7 +693,7 @@ func _process(delta: float) -> void:
             seg.position.z -= ROAD_LENGTH
     _update_world_items()
     distance_bar.value = distance
-    speed_label.text = "%d km/h" % int(car.current_speed*6.0)
+    speed_label.text = "%d km/h" % int(car.current_speed*5.0)
     engine_audio.pitch_scale = clampf(0.75 + car.current_speed/65.0,0.75,1.8)
     coins_label.text = "COINS %d   SCORE %d   LIVES %d" % [coins,score,health]
     if distance >= race_length:
