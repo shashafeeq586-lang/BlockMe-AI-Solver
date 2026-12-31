@@ -122,9 +122,9 @@ func _build_world() -> void:
     var env_node := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_COLOR
-    env.background_color = Color(0.012, 0.018, 0.075)
+    env.background_color = Color(0.45, 0.65, 0.9)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.34, 0.42, 0.75)
+    env.ambient_light_color = Color(1.0, 0.72, 0.45)
     env.ambient_light_energy = 0.85
     env_node.environment = env
     add_child(env_node)
@@ -139,36 +139,53 @@ func _build_world() -> void:
     add_child(camera)
     var fill := OmniLight3D.new()
     fill.position = Vector3(0, 8, 1)
-    fill.light_color = Color(0.12, 0.35, 1.0)
+    fill.light_color = Color(1.0, 0.65, 0.32)
     fill.omni_range = 35
-    fill.light_energy = 1.8
+    fill.light_energy = 0.5
     add_child(fill)
-    # Procedural neon skyline, repeated on both sides of the highway.
-    for i in range(26):
+    # Canyon cliffs, cacti and hanging pennants from the reference.
+    for i in range(18):
         for side in [-1.0, 1.0]:
-            var building := Node3D.new()
-            building.position = Vector3(side * (9.0 + float(i % 4) * 1.5), 0, -float(i) * 12.0 - 5.0)
-            add_child(building)
-            var h := 5.0 + float((i * 7) % 10)
-            var w := 2.8 + float(i % 3)
-            _mesh_box(building, Vector3(w, h, 5.0), Vector3(0,h/2.0,0), Color(0.025,0.035,0.11))
-            var neon := Color(0.05,0.75,1.0) if i % 2 == 0 else Color(1.0,0.08,0.55)
-            for floor_i in range(1, int(h)):
-                _mesh_box(building, Vector3(w*0.72,0.07,0.06), Vector3(0,float(floor_i),2.54), neon, 1.6)
+            var cliff := Node3D.new()
+            cliff.position = Vector3(side * (11.0 + float(i % 3) * 2.0), -0.3, -float(i)*12.0)
+            add_child(cliff)
+            var h := 3.5 + float(i % 5)
+            _mesh_box(cliff,Vector3(5.5,h,9.0),Vector3(0,h/2.0,0),Color(0.72+float(i%3)*0.06,0.31+float(i%3)*0.05,0.14))
+            var cactus := Node3D.new()
+            cactus.position = Vector3(-side*3.0,0,0)
+            cliff.add_child(cactus)
+            _mesh_cylinder(cactus,0.22,2.3,Vector3(0,1.15,0),Color(0.20,0.40,0.10))
+            for arm in [-1.0,1.0]:
+                _mesh_cylinder(cactus,0.12,0.9,Vector3(arm*0.38,1.35,0),Color(0.24,0.45,0.12))
+                _mesh_box(cactus,Vector3(0.55,0.16,0.16),Vector3(arm*0.22,0.95,0),Color(0.24,0.45,0.12))
+    for z in [-20.0,-55.0,-95.0,-145.0]:
+        for x in [-6.5,6.5]:
+            _mesh_cylinder(self,0.07,7.0,Vector3(x,3.5,z),Color(0.12,0.08,0.05))
+        for j in range(14):
+            var flag := _mesh_box(self,Vector3(0.65,0.65,0.035),Vector3(-6.0+j*0.92,6.5-absf(6.5-j)*0.08,z),Color(1.0,0.70+float(j%2)*0.2,0.05))
+            flag.rotation.z = 0.18 if j%2==0 else -0.18
 
 func _build_track() -> void:
     for i in range(8):
         var seg := Node3D.new()
         seg.position.z = -float(i) * 24.0
         add_child(seg)
-        _mesh_box(seg, Vector3(12,0.35,24), Vector3(0,-0.25,0), Color(0.035,0.045,0.085))
+        _mesh_box(seg, Vector3(12,0.35,24), Vector3(0,-0.25,0), Color(0.42,0.20,0.10))
         for x in [-1.85,1.85]:
             for z in [-8.0,0.0,8.0]:
                 _mesh_box(seg, Vector3(0.08,0.025,3.0), Vector3(x,-0.045,z), Color(0.72,0.78,0.88))
         for x in [-5.5,5.5]:
-            _mesh_box(seg, Vector3(0.16,0.12,24), Vector3(x,-0.02,0), Color(0.0,0.82,1.0), 2.2)
+            _mesh_box(seg, Vector3(0.16,0.12,24), Vector3(x,-0.02,0), Color(0.95,0.38,0.10), 0.0)
         for z in [-8.0,0.0,8.0]:
-            _mesh_box(seg, Vector3(0.07,0.025,3.0), Vector3(0,-0.045,z), Color(0.55,0.65,0.8))
+            _mesh_box(seg, Vector3(0.07,0.025,3.0), Vector3(0,-0.045,z), Color(0.42,0.20,0.10))
+        # Alternating white and orange guardrail panels.
+        for side in [-1.0,1.0]:
+            for j in range(12):
+                var panel := _mesh_box(seg,Vector3(0.12,0.65,1.95),Vector3(side*5.6,0.32,-11.0+j*2.0),Color(0.92,0.92,0.84) if j%2==0 else Color(1.0,0.35,0.08))
+                panel.rotation.y = side*0.12
+        # Longitudinal timber grooves.
+        for j in range(24):
+            _mesh_box(seg,Vector3(0.025,0.018,24),Vector3(-5.3+j*0.46,-0.058,0),Color(0.30,0.13,0.07))
         road_segments.append(seg)
     # Actual stunt structures are built in _build_stunts().
     # Neon jump ramps and loop landmarks beside the racing line.
@@ -406,7 +423,7 @@ func _make_menu(message: String) -> Control:
     menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     hud.add_child(menu_layer)
     var bg := ColorRect.new()
-    bg.color = Color(0.10,0.025,0.30,0.48)
+    bg.color = Color(0.04,0.07,0.16,0.35)
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_layer.add_child(bg)
     for item in hud.get_children():
@@ -455,24 +472,46 @@ func _show_garage() -> void:
         t.visible = false
     camera.position = Vector3(5,3.2,8)
     camera.look_at(car.global_position + Vector3(0,0.7,0))
-    title_label.text = "⚙   ADS   ◈   ⚡"
-    speed_label.text = "LEVEL %d" % level
-    coins_label.text = "💵 %d" % coins
+    title_label.text = "⚙"
+    speed_label.text = ""
+    coins_label.text = ""
     var menu := _make_menu("")
-    # Keep the live 3D car visible behind the menu.
     for child in menu.get_children():
         if child is ColorRect:
-            child.color = Color(0.12,0.025,0.38,0.22)
+            child.color = Color(0.02,0.04,0.12,0.05)
         elif child is Label:
-            child.text = "RACE RUSH 3D"
-            child.position = Vector2(35,160)
-            child.size = Vector2(650,80)
-            child.add_theme_font_size_override("font_size",46)
-    _neon_button(menu,"STORE",Vector2(25,700),Color(0.7,0.12,0.7),_store_screen)
-    _neon_button(menu,"GARAGE",Vector2(195,700),Color(0.04,0.38,0.85),_garage_screen)
-    _neon_button(menu,"MISSIONS",Vector2(365,700),Color(0.08,0.65,0.36),_missions_screen)
-    _neon_button(menu,"QUESTS",Vector2(535,700),Color(0.85,0.32,0.06),_missions_screen)
-    _add_button(menu,"⚡ HOLD TO RIDE",875,_start_race)
+            child.visible = false
+    _home_label(menu,"⚙",Vector2(28,100),Vector2(65,65),36)
+    _home_label(menu,"ADS",Vector2(28,200),Vector2(100,65),24)
+    _home_label(menu,"🛡 0    ⚡ 0    💵 %d" % coins,Vector2(310,100),Vector2(380,60),25)
+    _home_label(menu,"LEVEL %d" % level,Vector2(265,210),Vector2(190,50),27)
+    _home_label(menu,"🔒 NEW EVENT",Vector2(470,200),Vector2(230,65),23)
+    _neon_button(menu,"STORE",Vector2(25,980),Color(0.04,0.26,0.55),_store_screen)
+    _neon_button(menu,"GARAGE",Vector2(195,980),Color(0.04,0.26,0.55),_garage_screen)
+    _neon_button(menu,"MISSIONS",Vector2(365,980),Color(0.04,0.26,0.55),_missions_screen)
+    _neon_button(menu,"QUESTS",Vector2(535,980),Color(0.04,0.26,0.55),_missions_screen)
+    var ride := Button.new()
+    ride.text = "HOLD TO RIDE     ↔"
+    ride.position = Vector2(145,825)
+    ride.size = Vector2(430,100)
+    ride.add_theme_font_size_override("font_size",28)
+    var ride_style := StyleBoxFlat.new()
+    ride_style.bg_color = Color(0.035,0.07,0.17,0.85)
+    ride_style.set_corner_radius_all(48)
+    ride.add_theme_stylebox_override("normal",ride_style)
+    ride.pressed.connect(_start_race)
+    menu.add_child(ride)
+
+func _home_label(parent: Control, caption: String, pos: Vector2, dimensions: Vector2, font_size: int) -> void:
+    var label := Label.new()
+    label.text = caption
+    label.position = pos
+    label.size = dimensions
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size",font_size)
+    label.add_theme_color_override("font_color",Color.WHITE)
+    parent.add_child(label)
 
 func _store_screen() -> void:
     var menu := _make_menu("STORE\n\nCOINS: %d\nUpgrade your ride" % coins)
