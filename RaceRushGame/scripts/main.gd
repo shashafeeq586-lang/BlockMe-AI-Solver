@@ -384,24 +384,6 @@ func _build_hud() -> void:
     jump_btn.size = Vector2(205,120)
     jump_btn.pressed.connect(_jump_button)
     jump_btn.visible = false
-    var pause_btn := Button.new()
-    pause_btn.text = "Ⅱ"
-    pause_btn.position = Vector2(620,145)
-    pause_btn.size = Vector2(75,70)
-    pause_btn.pressed.connect(_pause_game)
-    hud.add_child(pause_btn)
-    var left_btn := Button.new()
-    left_btn.text = "◀"
-    left_btn.position = Vector2(22,1010)
-    left_btn.size = Vector2(135,125)
-    left_btn.button_down.connect(func(): car.steer(-2.2))
-    hud.add_child(left_btn)
-    var right_btn := Button.new()
-    right_btn.text = "▶"
-    right_btn.position = Vector2(165,1010)
-    right_btn.size = Vector2(135,125)
-    right_btn.button_down.connect(func(): car.steer(2.2))
-    hud.add_child(right_btn)
     var ad_slot := ColorRect.new()
     ad_slot.color = Color(0.025,0.04,0.08)
     ad_slot.position = Vector2(0,1190)
