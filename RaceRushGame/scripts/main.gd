@@ -411,20 +411,6 @@ func _build_hud() -> void:
     jump_btn.pressed.connect(_jump_button)
     jump_btn.visible = false
 
-    # Reserved banner space; no ad SDK or live ad until the game is complete.
-    var ad_slot := ColorRect.new()
-    ad_slot.name = "AdMobBannerPlaceholder"
-    ad_slot.color = Color(0.025,0.04,0.08)
-    ad_slot.position = Vector2(0,1190)
-    ad_slot.size = Vector2(720,90)
-    ad_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    hud.add_child(ad_slot)
-    var ad_text := Label.new()
-    ad_text.text = "AD SPACE (AD NETWORK NOT CONNECTED)"
-    ad_text.position = Vector2(155,30)
-    ad_slot.add_child(ad_text)
-
-
     # Reserved banner area; no live AdMob integration until the game is complete.
     var ad_slot := ColorRect.new()
     ad_slot.name = "AdBannerPlaceholder"
