@@ -500,7 +500,7 @@ func _show_garage() -> void:
             child.color = Color(0.02,0.04,0.12,0.05)
         elif child is Label:
             child.visible = false
-    _home_label(menu,"⚙",Vector2(28,100),Vector2(65,65),36)
+    _neon_button(menu,"⚙",Vector2(25,90),Color(0.08,0.32,0.62),_settings_screen)
     _home_label(menu,"ADS",Vector2(28,200),Vector2(100,65),24)
     _home_label(menu,"🛡 0    ⚡ 0    💵 %d" % coins,Vector2(310,100),Vector2(380,60),25)
     _home_label(menu,"LEVEL %d" % level,Vector2(265,210),Vector2(190,50),27)
@@ -518,7 +518,7 @@ func _show_garage() -> void:
     ride_style.bg_color = Color(0.035,0.07,0.17,0.85)
     ride_style.set_corner_radius_all(48)
     ride.add_theme_stylebox_override("normal",ride_style)
-    ride.pressed.connect(_start_race)
+    ride.button_down.connect(_start_race)
     menu.add_child(ride)
 
 func _home_label(parent: Control, caption: String, pos: Vector2, dimensions: Vector2, font_size: int) -> void:
@@ -542,13 +542,32 @@ func _missions_screen() -> void:
     _add_button(menu,"CLAIM REWARD",650,_daily_reward)
     _add_button(menu,"BACK",820,_show_garage)
 
+func _settings_screen() -> void:
+    var menu := _make_menu("SETTINGS")
+    _add_button(menu,"MUSIC: " + ("ON" if music_audio.playing else "OFF"),650,_toggle_music)
+    _add_button(menu,"BACK",820,_show_garage)
+
+func _toggle_music() -> void:
+    if music_audio.playing:
+        music_audio.stop()
+    else:
+        music_audio.play()
+    _settings_screen()
+
 func _garage_screen() -> void:
     camera.position = Vector3(5,3.2,8)
     camera.look_at(car.global_position + Vector3(0,0.7,0))
-    var menu := _make_menu("GARAGE\n\nCAR %d / 4\nHandling %.0f  Speed %.0f  Acceleration %.0f\n\nNext car: 50 coins" % [selected_car+1,handling,top_speed,acceleration])
-    _add_button(menu,"BUY / SELECT NEXT CAR",625,_change_car)
-    _add_button(menu,"UPGRADE - 50 COINS",705,_upgrade)
-    _add_button(menu,"BACK",865,_show_garage)
+    var menu := _make_menu("GARAGE")
+    for child in menu.get_children():
+        if child is ColorRect:
+            child.color = Color(0.02,0.04,0.12,0.28)
+    _home_label(menu,"CAR %d / %d" % [selected_car+1,car_colors.size()],Vector2(110,220),Vector2(500,70),32)
+    _home_label(menu,"HANDLING %.0f   SPEED %.0f   ACCEL %.0f" % [handling,top_speed,acceleration],Vector2(50,310),Vector2(620,65),23)
+    _home_label(menu,"COINS: %d" % coins,Vector2(160,390),Vector2(400,60),28)
+    _neon_button(menu,"NEXT CAR\n50 COINS",Vector2(70,660),Color(0.04,0.42,0.75),_change_car)
+    _neon_button(menu,"UPGRADE\n50 COINS",Vector2(250,660),Color(0.72,0.32,0.05),_upgrade)
+    _neon_button(menu,"BACK",Vector2(430,660),Color(0.16,0.24,0.38),_show_garage)
+    _home_label(menu,"AD SPACE",Vector2(160,1080),Vector2(400,65),18)
 
 func _change_car() -> void:
     if coins >= 50:
