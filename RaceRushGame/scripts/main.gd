@@ -697,8 +697,7 @@ func _process(delta: float) -> void:
         return
     boost_time = maxf(0.0, boost_time - delta)
     car.braking = not (throttle or Input.is_key_pressed(KEY_SPACE))
-    if boost_time > 0.0 and not car.braking:
-        car.current_speed = move_toward(car.current_speed, car.max_speed * 1.35, car.acceleration_rate * 3.0 * delta)
+    car.boosting = boost_time > 0.0 and not car.braking
     distance += car.current_speed*delta
     for seg in road_segments:
         seg.position.z += car.current_speed*delta
