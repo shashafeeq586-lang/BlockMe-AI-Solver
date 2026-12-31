@@ -23,6 +23,7 @@ var collision_audio: AudioStreamPlayer
 var pickups: Array[Node3D] = []
 var pickup_z: Array[float] = []
 var pickup_lane: Array[float] = []
+var camera: Camera3D
 var loading_layer: CanvasLayer
 var loading_bar: ProgressBar
 var loading_time := 0.0
@@ -127,7 +128,7 @@ func _build_world() -> void:
     sun.rotation_degrees = Vector3(-48, -25, 0)
     sun.light_energy = 1.0
     add_child(sun)
-    var camera := Camera3D.new()
+    camera = Camera3D.new()
     camera.position = Vector3(0, 6.3, 12.5)
     camera.rotation_degrees = Vector3(-22, 0, 0)
     camera.current = true
@@ -412,13 +413,16 @@ func _make_menu(message: String) -> Control:
     menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     hud.add_child(menu_layer)
     var bg := ColorRect.new()
-    bg.color = Color(0.008,0.018,0.075,0.94)
+    bg.color = Color(0.10,0.025,0.30,0.48)
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_layer.add_child(bg)
+    for item in hud.get_children():
+        if item is Button or item is ProgressBar:
+            item.visible = false
     var heading := Label.new()
     heading.text = message
-    heading.position = Vector2(35,190)
-    heading.size = Vector2(650,390)
+    heading.position = Vector2(35,145)
+    heading.size = Vector2(650,270)
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     heading.add_theme_font_size_override("font_size",28)
@@ -456,6 +460,8 @@ func _show_garage() -> void:
     _set_hazards_visible(false)
     for t in traffic_cars:
         t.visible = false
+    camera.position = Vector3(5,3.2,8)
+    camera.look_at(car.global_position + Vector3(0,0.7,0))
     title_label.text = "⚙   ADS   ◈   ⚡"
     speed_label.text = "LEVEL %d" % level
     coins_label.text = "💵 %d" % coins
@@ -486,6 +492,8 @@ func _missions_screen() -> void:
     _add_button(menu,"BACK",820,_show_garage)
 
 func _garage_screen() -> void:
+    camera.position = Vector3(5,3.2,8)
+    camera.look_at(car.global_position + Vector3(0,0.7,0))
     var menu := _make_menu("GARAGE\n\nCAR %d / 4\nHandling %.0f  Speed %.0f  Acceleration %.0f\n\nNext car: 50 coins" % [selected_car+1,handling,top_speed,acceleration])
     _add_button(menu,"BUY / SELECT NEXT CAR",625,_change_car)
     _add_button(menu,"UPGRADE - 50 COINS",705,_upgrade)
@@ -516,6 +524,11 @@ func _daily_reward() -> void:
 func _start_race() -> void:
     if is_instance_valid(menu_layer):
         menu_layer.queue_free()
+    for item in hud.get_children():
+        if item is Button or item is ProgressBar:
+            item.visible = true
+    camera.position = Vector3(0,6.3,12.5)
+    camera.rotation_degrees = Vector3(-22,0,0)
     racing = true
     paused = false
     distance = 0.0
