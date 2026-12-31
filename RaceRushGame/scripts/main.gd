@@ -31,6 +31,7 @@ var loading_bar: ProgressBar
 var loading_time := 0.0
 var hud: CanvasLayer
 var menu_layer: Control
+var daily_claimed := false
 var title_label: Label
 var speed_label: Label
 var distance_bar: ProgressBar
@@ -75,20 +76,45 @@ func _build_loading() -> void:
     loading_layer.layer = 10
     add_child(loading_layer)
     var bg := ColorRect.new()
-    bg.color = Color(0.28,0.04,0.55)
+    bg.color = Color(0.22,0.015,0.46)
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     loading_layer.add_child(bg)
-    var label := Label.new()
-    label.text = "RACE RUSH 3D\n\nLOADING..."
-    label.position = Vector2(60,450)
-    label.size = Vector2(600,220)
-    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size",48)
-    loading_layer.add_child(label)
+    var logo := Label.new()
+    logo.text = "RACE\nMASTER"
+    logo.position = Vector2(100,280)
+    logo.size = Vector2(520,230)
+    logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    logo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    logo.add_theme_font_size_override("font_size",72)
+    logo.add_theme_color_override("font_color",Color(1,0.88,0.02))
+    logo.add_theme_color_override("font_outline_color",Color(0.12,0.25,0.9))
+    logo.add_theme_constant_override("outline_size",7)
+    loading_layer.add_child(logo)
     loading_bar = ProgressBar.new()
-    loading_bar.position = Vector2(110,720)
-    loading_bar.size = Vector2(500,30)
+    loading_bar.position = Vector2(125,590)
+    loading_bar.size = Vector2(470,28)
+    loading_bar.show_percentage = true
     loading_layer.add_child(loading_bar)
+    var caption := Label.new()
+    caption.text = "Loading..."
+    caption.position = Vector2(110,625)
+    caption.size = Vector2(500,50)
+    caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    loading_layer.add_child(caption)
+    var car_art := Label.new()
+    car_art.text = "🏎"
+    car_art.position = Vector2(120,740)
+    car_art.size = Vector2(480,200)
+    car_art.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    car_art.add_theme_font_size_override("font_size",115)
+    loading_layer.add_child(car_art)
+    var footer := Label.new()
+    footer.text = "RACE RUSH 3D"
+    footer.position = Vector2(100,1100)
+    footer.size = Vector2(520,60)
+    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    footer.add_theme_font_size_override("font_size",26)
+    loading_layer.add_child(footer)
 
 func _material(color: Color, glow := 0.0) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -464,26 +490,62 @@ func _add_button(parent: Control, caption: String, y: float, action: Callable) -
     b.pressed.connect(action)
     parent.add_child(b)
 
+func _style_button(button: Button, color: Color) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = color
+    normal.border_color = color.lightened(0.35)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(14)
+    button.add_theme_stylebox_override("normal",normal)
+    var pressed := normal.duplicate()
+    pressed.bg_color = color.lightened(0.2)
+    button.add_theme_stylebox_override("pressed",pressed)
+    button.add_theme_stylebox_override("hover",pressed)
+    button.add_theme_font_size_override("font_size",22)
+    button.add_theme_color_override("font_color",Color.WHITE)
+
 func _neon_button(parent: Control, caption: String, pos: Vector2, color: Color, action: Callable) -> void:
     var button := Button.new()
     button.text = caption
     button.position = pos
     button.size = Vector2(155,105)
-    button.add_theme_font_size_override("font_size",21)
-    var style := StyleBoxFlat.new()
-    style.bg_color = color
-    style.border_color = Color.WHITE
-    style.set_border_width_all(3)
-    style.set_corner_radius_all(18)
-    button.add_theme_stylebox_override("normal",style)
+    _style_button(button,color)
     button.pressed.connect(action)
     parent.add_child(button)
+
+func _panel(parent: Control, pos: Vector2, size: Vector2, color: Color) -> ColorRect:
+    var panel := ColorRect.new()
+    panel.position = pos
+    panel.size = size
+    panel.color = color
+    parent.add_child(panel)
+    return panel
+
+func _page(title: String) -> Control:
+    var menu := _make_menu("")
+    for child in menu.get_children():
+        if child is Label:
+            child.visible = false
+        elif child is ColorRect:
+            child.color = Color(0.025,0.045,0.14,0.94)
+    _neon_button(menu,"‹",Vector2(30,85),Color(0.02,0.55,0.95),_show_garage)
+    _home_label(menu,title,Vector2(150,80),Vector2(420,65),35)
+    _home_label(menu,"💵 %d" % coins,Vector2(530,155),Vector2(160,45),23)
+    return menu
 
 func _show_garage() -> void:
     racing = false
     paused = false
     car.driving = false
+    car.position = Vector3(0,0.35,2)
+    car.rotation = Vector3.ZERO
+    for i in range(road_segments.size()):
+        road_segments[i].position.z = -float(i)*24.0
     _set_hazards_visible(false)
+    for item in pickups:
+        item.visible = false
+    for item in stunt_visuals:
+        item.visible = false
     for i in range(traffic_cars.size()):
         var t := traffic_cars[i]
         t.visible = i < 3
@@ -491,35 +553,38 @@ func _show_garage() -> void:
             t.position = Vector3([-3.2,0.0,3.2][i],0,[-16.0,-28.0,-16.0][i])
     camera.position = Vector3(0,5.8,11.5)
     camera.look_at(car.global_position + Vector3(0,0.5,-12.0))
-    title_label.text = "⚙"
+    title_label.text = ""
     speed_label.text = ""
     coins_label.text = ""
+    distance_bar.visible = false
+    boost_button.visible = false
     var menu := _make_menu("")
     for child in menu.get_children():
         if child is ColorRect:
-            child.color = Color(0.02,0.04,0.12,0.05)
+            child.color = Color(0.02,0.04,0.12,0.04)
+            child.mouse_filter = Control.MOUSE_FILTER_IGNORE
         elif child is Label:
             child.visible = false
-    _neon_button(menu,"⚙",Vector2(25,90),Color(0.08,0.32,0.62),_settings_screen)
-    _home_label(menu,"ADS",Vector2(28,200),Vector2(100,65),24)
-    _home_label(menu,"🛡 0    ⚡ 0    💵 %d" % coins,Vector2(310,100),Vector2(380,60),25)
-    _home_label(menu,"LEVEL %d" % level,Vector2(265,210),Vector2(190,50),27)
-    _home_label(menu,"🔒 NEW EVENT",Vector2(470,200),Vector2(230,65),23)
-    _neon_button(menu,"STORE",Vector2(25,980),Color(0.04,0.26,0.55),_store_screen)
-    _neon_button(menu,"GARAGE",Vector2(195,980),Color(0.04,0.26,0.55),_garage_screen)
-    _neon_button(menu,"MISSIONS",Vector2(365,980),Color(0.04,0.26,0.55),_missions_screen)
-    _neon_button(menu,"QUESTS",Vector2(535,980),Color(0.04,0.26,0.55),_missions_screen)
+    _neon_button(menu,"⚙",Vector2(28,85),Color(0.10,0.32,0.60),_settings_screen)
+    _home_label(menu,"ADS",Vector2(25,180),Vector2(100,60),23)
+    _home_label(menu,"🛡 0",Vector2(340,85),Vector2(95,55),23)
+    _home_label(menu,"⚡ 0",Vector2(435,85),Vector2(95,55),23)
+    _home_label(menu,"💵 %d" % coins,Vector2(530,85),Vector2(160,55),23)
+    _home_label(menu,"LEVEL %d" % level,Vector2(275,185),Vector2(160,55),27)
+    _neon_button(menu,"🔒 NEW EVENT",Vector2(505,175),Color(0.12,0.15,0.65),_missions_screen)
     var ride := Button.new()
-    ride.text = "HOLD TO RIDE     ↔"
+    ride.text = "Hold to ride\n⟵ ━━━━━ ⟶\n☛"
     ride.position = Vector2(145,825)
-    ride.size = Vector2(430,100)
-    ride.add_theme_font_size_override("font_size",28)
-    var ride_style := StyleBoxFlat.new()
-    ride_style.bg_color = Color(0.035,0.07,0.17,0.85)
-    ride_style.set_corner_radius_all(48)
-    ride.add_theme_stylebox_override("normal",ride_style)
+    ride.size = Vector2(430,120)
+    _style_button(ride,Color(0.035,0.07,0.17,0.88))
     ride.button_down.connect(_start_race)
     menu.add_child(ride)
+    var captions := ["🎁\nSTORE","🏎\nGARAGE","🛡\nMISSIONS","💎\nQUESTS"]
+    var actions := [_store_screen,_garage_screen,_missions_screen,_missions_screen]
+    for i in range(4):
+        _neon_button(menu,captions[i],Vector2(25+i*170,980),Color(0.035,0.17,0.39),actions[i])
+    var ad := _panel(menu,Vector2(0,1190),Vector2(720,90),Color(0.06,0.08,0.14))
+    _home_label(ad,"AD SPACE",Vector2.ZERO,Vector2(720,90),18)
 
 func _home_label(parent: Control, caption: String, pos: Vector2, dimensions: Vector2, font_size: int) -> void:
     var label := Label.new()
@@ -533,19 +598,39 @@ func _home_label(parent: Control, caption: String, pos: Vector2, dimensions: Vec
     parent.add_child(label)
 
 func _store_screen() -> void:
-    var menu := _make_menu("STORE\n\nCOINS: %d\nUpgrade your ride" % coins)
-    _add_button(menu,"UPGRADE - 50 COINS",650,_upgrade)
-    _add_button(menu,"BACK",820,_show_garage)
+    var menu := _page("Store")
+    var groups := ["TICKETS","MONEY","NITRO","SHIELDS"]
+    for g in range(groups.size()):
+        var y := 220+g*225
+        _home_label(menu,groups[g],Vector2(180,y),Vector2(360,45),25)
+        for i in range(3):
+            var x := 45+i*220
+            var panel := _panel(menu,Vector2(x,y+50),Vector2(190,155),Color(0.07,0.16,0.40))
+            _home_label(panel,["🎟","💵","⚡","🛡"][g],Vector2(0,5),Vector2(190,60),40)
+            _home_label(panel,str([10,25,70][i]),Vector2(0,65),Vector2(190,35),22)
+            var b := Button.new()
+            b.text = "UNAVAILABLE"
+            b.position = Vector2(10,105)
+            b.size = Vector2(170,40)
+            _style_button(b,Color(0.05,0.48,0.30))
+            b.disabled = true
+            panel.add_child(b)
 
 func _missions_screen() -> void:
-    var menu := _make_menu("MISSIONS & QUESTS\n\nDAILY REWARD: +25 COINS" )
-    _add_button(menu,"CLAIM REWARD",650,_daily_reward)
-    _add_button(menu,"BACK",820,_show_garage)
+    var menu := _page("Daily Quests")
+    var quests := ["Finish a race","Collect coins","Upgrade your car"]
+    for i in range(quests.size()):
+        var y := 290+i*190
+        var panel := _panel(menu,Vector2(45,y),Vector2(630,155),Color(0.07,0.16,0.40))
+        _home_label(panel,quests[i],Vector2(15,10),Vector2(350,55),25)
+        _home_label(panel,"REWARD  +25",Vector2(15,65),Vector2(350,55),21)
+        if i == 0:
+            _neon_button(panel,"CLAIMED" if daily_claimed else "CLAIM",Vector2(440,25),Color(0.04,0.55,0.30),_daily_reward)
 
 func _settings_screen() -> void:
-    var menu := _make_menu("SETTINGS")
-    _add_button(menu,"MUSIC: " + ("ON" if music_audio.playing else "OFF"),650,_toggle_music)
-    _add_button(menu,"BACK",820,_show_garage)
+    var menu := _page("Settings")
+    _neon_button(menu,"MUSIC: " + ("ON" if music_audio.playing else "OFF"),Vector2(100,320),Color(0.05,0.35,0.65),_toggle_music)
+    _neon_button(menu,"BACK",Vector2(100,480),Color(0.12,0.25,0.45),_show_garage)
 
 func _toggle_music() -> void:
     if music_audio.playing:
@@ -557,17 +642,38 @@ func _toggle_music() -> void:
 func _garage_screen() -> void:
     camera.position = Vector3(5,3.2,8)
     camera.look_at(car.global_position + Vector3(0,0.7,0))
-    var menu := _make_menu("GARAGE")
+    var menu := _make_menu("")
     for child in menu.get_children():
         if child is ColorRect:
-            child.color = Color(0.02,0.04,0.12,0.28)
-    _home_label(menu,"CAR %d / %d" % [selected_car+1,car_colors.size()],Vector2(110,220),Vector2(500,70),32)
-    _home_label(menu,"HANDLING %.0f   SPEED %.0f   ACCEL %.0f" % [handling,top_speed,acceleration],Vector2(50,310),Vector2(620,65),23)
-    _home_label(menu,"COINS: %d" % coins,Vector2(160,390),Vector2(400,60),28)
-    _neon_button(menu,"NEXT CAR\n50 COINS",Vector2(70,660),Color(0.04,0.42,0.75),_change_car)
-    _neon_button(menu,"UPGRADE\n50 COINS",Vector2(250,660),Color(0.72,0.32,0.05),_upgrade)
-    _neon_button(menu,"BACK",Vector2(430,660),Color(0.16,0.24,0.38),_show_garage)
-    _home_label(menu,"AD SPACE",Vector2(160,1080),Vector2(400,65),18)
+            child.color = Color(0.02,0.04,0.12,0.40)
+        elif child is Label:
+            child.visible = false
+    _neon_button(menu,"‹",Vector2(25,85),Color(0.02,0.55,0.95),_show_garage)
+    _home_label(menu,"CAR %d ★" % [selected_car+1],Vector2(100,85),Vector2(300,55),30)
+    _home_label(menu,"💵 %d" % coins,Vector2(520,85),Vector2(170,55),24)
+    _home_label(menu,"HANDLING  %.0f\nSPEED  %.0f\nACCELERATION  %.0f" % [handling,top_speed,acceleration],Vector2(25,150),Vector2(330,150),23)
+    var captions := ["🏎","◉","◈","⚡"]
+    for i in range(4):
+        _neon_button(menu,captions[i],Vector2(25+i*170,610),Color(0.02,0.28,0.52),_garage_screen)
+    for i in range(car_colors.size()):
+        var b := Button.new()
+        b.text = "CAR %d\n%s" % [i+1,"SELECTED" if i==selected_car else "50 COINS"]
+        b.position = Vector2(25+(i%2)*340,750+int(i/2)*150)
+        b.size = Vector2(320,130)
+        _style_button(b,car_colors[i].darkened(0.45))
+        b.pressed.connect(_select_car.bind(i))
+        menu.add_child(b)
+    _neon_button(menu,"UPGRADE 50",Vector2(275,1060),Color(0.75,0.32,0.04),_upgrade)
+
+func _select_car(index: int) -> void:
+    if index == selected_car:
+        return
+    if coins >= 50:
+        coins -= 50
+        selected_car = index
+        _draw_car()
+        _save_game()
+    _garage_screen()
 
 func _change_car() -> void:
     if coins >= 50:
@@ -587,6 +693,9 @@ func _upgrade() -> void:
     _garage_screen()
 
 func _daily_reward() -> void:
+    if daily_claimed:
+        return
+    daily_claimed = true
     coins += 25
     _save_game()
     _show_garage()
@@ -726,6 +835,7 @@ func _load_save() -> void:
     var cfg := ConfigFile.new()
     if cfg.load(SAVE_PATH) != OK:
         return
+    daily_claimed = str(cfg.get_value("save","claim_date","")) == Time.get_date_string_from_system()
     coins = int(cfg.get_value("save","coins",70))
     level = int(cfg.get_value("save","level",1))
     best_distance = float(cfg.get_value("save","best",0.0))
@@ -736,6 +846,7 @@ func _load_save() -> void:
 
 func _save_game() -> void:
     var cfg := ConfigFile.new()
+    cfg.set_value("save","claim_date",Time.get_date_string_from_system() if daily_claimed else "")
     cfg.set_value("save","coins",coins)
     cfg.set_value("save","level",level)
     cfg.set_value("save","best",best_distance)
