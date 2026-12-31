@@ -201,7 +201,7 @@ func _draw_car() -> void:
     _mesh_box(car,Vector3(0.16,0.08,0.18),Vector3(0,0.28,1.55),Color(0.9,0.9,1.0),0.4)
 
 func _build_hazards() -> void:
-    for i in range(18):
+    for i in range(8):
         var h := Node3D.new()
         var lane: float = [-3.2,0.0,3.2][i%3]
         h.position = Vector3(lane,0,0)
@@ -215,12 +215,12 @@ func _build_hazards() -> void:
         else:
             _mesh_box(h,Vector3(2.0,0.25,2.0),Vector3(0,0.18,0),Color(1.0,0.72,0.02),1.4)
         hazards.append(h)
-        hazard_z.append(65.0+float(i)*73.0)
+        hazard_z.append(150.0+float(i)*165.0)
         hazard_lane.append(lane)
         hazard_kind.append(kind)
         hazard_done.append(false)
     # AI traffic vehicles use independent lanes and overtake / drift over time.
-    for i in range(7):
+    for i in range(12):
         var traffic := Node3D.new()
         add_child(traffic)
         traffic.visible = false
@@ -232,7 +232,7 @@ func _build_hazards() -> void:
                 var wheel := _mesh_cylinder(traffic,0.28,0.2,Vector3(x,0.28,z),Color(0.008,0.01,0.018))
                 wheel.rotation.z = PI/2.0
         traffic_cars.append(traffic)
-        traffic_z.append(115.0 + float(i)*185.0)
+        traffic_z.append(65.0 + float(i)*110.0)
         traffic_lane.append([-3.0,0.0,3.0][i%3])
 
 func _build_stunts() -> void:
@@ -342,6 +342,12 @@ func _build_hud() -> void:
     brake.button_down.connect(func(): braking = true)
     brake.button_up.connect(func(): braking = false)
     hud.add_child(brake)
+    var jump_btn := Button.new()
+    jump_btn.text = "JUMP"
+    jump_btn.position = Vector2(490,865)
+    jump_btn.size = Vector2(205,120)
+    jump_btn.pressed.connect(_jump_button)
+    hud.add_child(jump_btn)
     var pause_btn := Button.new()
     pause_btn.text = "Ⅱ"
     pause_btn.position = Vector2(620,145)
@@ -369,6 +375,10 @@ func _build_hud() -> void:
     ad_text.text = "AD SPACE (AD NETWORK NOT CONNECTED)"
     ad_text.position = Vector2(155,30)
     ad_slot.add_child(ad_text)
+
+func _jump_button() -> void:
+    if racing and not paused:
+        car.start_stunt(false)
 
 func _make_menu(message: String) -> Control:
     if is_instance_valid(menu_layer):
@@ -400,24 +410,70 @@ func _add_button(parent: Control, caption: String, y: float, action: Callable) -
     b.pressed.connect(action)
     parent.add_child(b)
 
+func _neon_button(parent: Control, caption: String, pos: Vector2, color: Color, action: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.position = pos
+    button.size = Vector2(155,105)
+    button.add_theme_font_size_override("font_size",21)
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.border_color = Color.WHITE
+    style.set_border_width_all(3)
+    style.set_corner_radius_all(18)
+    button.add_theme_stylebox_override("normal",style)
+    button.pressed.connect(action)
+    parent.add_child(button)
+
 func _show_garage() -> void:
     racing = false
     paused = false
     car.driving = false
     _set_hazards_visible(false)
-    title_label.text = "RACE RUSH 3D  |  GARAGE"
-    speed_label.text = "BEST %dm" % int(best_distance)
-    coins_label.text = "COINS: %d" % coins
-    var menu := _make_menu("NEON CITY GARAGE\n\nCAR %d / 4\nHandling %.0f   Speed %.0f   Acceleration %.0f\n\nChoose your ride, upgrade it, then race!" % [selected_car+1,handling,top_speed,acceleration])
-    _add_button(menu,"START RACE",625,_start_race)
-    _add_button(menu,"CHANGE CAR",705,_change_car)
-    _add_button(menu,"UPGRADE (50 COINS)",785,_upgrade)
-    _add_button(menu,"MISSIONS / DAILY REWARD",865,_daily_reward)
+    for t in traffic_cars:
+        t.visible = false
+    title_label.text = "⚙   ADS   ◈   ⚡"
+    speed_label.text = "LEVEL %d" % level
+    coins_label.text = "💵 %d" % coins
+    var menu := _make_menu("")
+    # Keep the live 3D car visible behind the menu.
+    for child in menu.get_children():
+        if child is ColorRect:
+            child.color = Color(0.12,0.025,0.38,0.22)
+        elif child is Label:
+            child.text = "RACE RUSH 3D"
+            child.position = Vector2(35,160)
+            child.size = Vector2(650,80)
+            child.add_theme_font_size_override("font_size",46)
+    _neon_button(menu,"STORE",Vector2(25,700),Color(0.7,0.12,0.7),_store_screen)
+    _neon_button(menu,"GARAGE",Vector2(195,700),Color(0.04,0.38,0.85),_garage_screen)
+    _neon_button(menu,"MISSIONS",Vector2(365,700),Color(0.08,0.65,0.36),_missions_screen)
+    _neon_button(menu,"QUESTS",Vector2(535,700),Color(0.85,0.32,0.06),_missions_screen)
+    _add_button(menu,"⚡ HOLD TO RIDE",875,_start_race)
+
+func _store_screen() -> void:
+    var menu := _make_menu("STORE\n\nCOINS: %d\nUpgrade your ride" % coins)
+    _add_button(menu,"UPGRADE - 50 COINS",650,_upgrade)
+    _add_button(menu,"BACK",820,_show_garage)
+
+func _missions_screen() -> void:
+    var menu := _make_menu("MISSIONS & QUESTS\n\nDAILY REWARD: +25 COINS" )
+    _add_button(menu,"CLAIM REWARD",650,_daily_reward)
+    _add_button(menu,"BACK",820,_show_garage)
+
+func _garage_screen() -> void:
+    var menu := _make_menu("GARAGE\n\nCAR %d / 4\nHandling %.0f  Speed %.0f  Acceleration %.0f\n\nNext car: 50 coins" % [selected_car+1,handling,top_speed,acceleration])
+    _add_button(menu,"BUY / SELECT NEXT CAR",625,_change_car)
+    _add_button(menu,"UPGRADE - 50 COINS",705,_upgrade)
+    _add_button(menu,"BACK",865,_show_garage)
 
 func _change_car() -> void:
-    selected_car = (selected_car+1)%car_colors.size()
-    _draw_car()
-    _show_garage()
+    if coins >= 50:
+        coins -= 50
+        selected_car = (selected_car+1)%car_colors.size()
+        _draw_car()
+        _save_game()
+    _garage_screen()
 
 func _upgrade() -> void:
     if coins >= 50:
