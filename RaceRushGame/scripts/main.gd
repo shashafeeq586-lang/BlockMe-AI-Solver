@@ -424,6 +424,23 @@ func _build_hud() -> void:
     ad_text.position = Vector2(155,30)
     ad_slot.add_child(ad_text)
 
+
+    # Reserved banner area; no live AdMob integration until the game is complete.
+    var ad_slot := ColorRect.new()
+    ad_slot.name = "AdBannerPlaceholder"
+    ad_slot.color = Color(0.025,0.04,0.08)
+    ad_slot.position = Vector2(0,1190)
+    ad_slot.size = Vector2(720,90)
+    ad_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hud.add_child(ad_slot)
+    var ad_text := Label.new()
+    ad_text.text = "AD SPACE"
+    ad_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    ad_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    ad_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ad_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    ad_slot.add_child(ad_text)
+
 func _jump_button() -> void:
     if racing and not paused:
         car.start_stunt(false)
