@@ -203,7 +203,7 @@ func _draw_car() -> void:
 func _build_hazards() -> void:
     for i in range(18):
         var h := Node3D.new()
-        var lane := [-3.2,0.0,3.2][i%3]
+        var lane: float = [-3.2,0.0,3.2][i%3]
         h.position = Vector3(lane,0,0)
         add_child(h)
         var kind := i%3
@@ -224,7 +224,7 @@ func _build_hazards() -> void:
         var traffic := Node3D.new()
         add_child(traffic)
         traffic.visible = false
-        var paint := [Color(0.05,0.65,1.0),Color(1.0,0.12,0.22),Color(0.95,0.72,0.08)][i%3]
+        var paint: Color = [Color(0.05,0.65,1.0),Color(1.0,0.12,0.22),Color(0.95,0.72,0.08)][i%3]
         _mesh_box(traffic,Vector3(1.65,0.58,3.0),Vector3(0,0.58,0),paint,0.25)
         _mesh_box(traffic,Vector3(1.18,0.52,1.35),Vector3(0,1.05,-0.1),Color(0.012,0.055,0.09))
         for x in [-0.86,0.86]:
@@ -303,7 +303,7 @@ func _build_audio() -> void:
 func _build_pickups() -> void:
     for i in range(42):
         var p := Node3D.new()
-        var lane := [-3.2,0.0,3.2][i%3]
+        var lane: float = [-3.2,0.0,3.2][i%3]
         p.position = Vector3(lane,1.2,0)
         add_child(p)
         _mesh_cylinder(p,0.42,0.12,Vector3.ZERO,Color(1.0,0.72,0.04),2.5)
