@@ -23,6 +23,9 @@ var collision_audio: AudioStreamPlayer
 var pickups: Array[Node3D] = []
 var pickup_z: Array[float] = []
 var pickup_lane: Array[float] = []
+var loading_layer: CanvasLayer
+var loading_bar: ProgressBar
+var loading_time := 0.0
 var hud: CanvasLayer
 var menu_layer: Control
 var title_label: Label
@@ -47,6 +50,7 @@ var city_nodes: Array[Node3D] = []
 var car_colors := [Color(0.02,0.42,1.0), Color(0.95,0.08,0.32), Color(0.04,0.85,0.62), Color(0.95,0.62,0.04)]
 
 func _ready() -> void:
+    _build_loading()
     _load_save()
     _build_world()
     _build_track()
@@ -57,6 +61,26 @@ func _ready() -> void:
     _build_pickups()
     _build_hud()
     _show_garage()
+
+func _build_loading() -> void:
+    loading_layer = CanvasLayer.new()
+    loading_layer.layer = 10
+    add_child(loading_layer)
+    var bg := ColorRect.new()
+    bg.color = Color(0.28,0.04,0.55)
+    bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    loading_layer.add_child(bg)
+    var label := Label.new()
+    label.text = "RACE RUSH 3D\n\nLOADING..."
+    label.position = Vector2(60,450)
+    label.size = Vector2(600,220)
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size",48)
+    loading_layer.add_child(label)
+    loading_bar = ProgressBar.new()
+    loading_bar.position = Vector2(110,720)
+    loading_bar.size = Vector2(500,30)
+    loading_layer.add_child(loading_bar)
 
 func _material(color: Color, glow := 0.0) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -482,7 +506,7 @@ func _upgrade() -> void:
         top_speed += 12
         acceleration += 1
         _save_game()
-    _show_garage()
+    _garage_screen()
 
 func _daily_reward() -> void:
     coins += 25
@@ -627,6 +651,11 @@ func _save_game() -> void:
         push_warning("Save failed: %s" % err)
 
 func _process(delta: float) -> void:
+    if is_instance_valid(loading_layer):
+        loading_time += delta
+        loading_bar.value = minf(100.0,loading_time*50.0)
+        if loading_time >= 2.0:
+            loading_layer.queue_free()
     if not racing or paused:
         return
     car.braking = braking or Input.is_key_pressed(KEY_SPACE)
